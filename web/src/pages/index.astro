@@ -1,0 +1,15 @@
+---
+import BookLayout from "../layouts/BookLayout.astro";
+import { loadBook } from "../lib/book";
+const book = loadBook();
+---
+<BookLayout bookTitle={book.title} version={book.version} pageTitle="Overview" chapters={book.chapters} downloads={book.downloads}>
+  <h1>{book.title}</h1>
+  <p><em>{book.subtitle}</em></p>
+  <p><strong>Author:</strong> {book.author} &middot; <strong>License:</strong> {book.license}</p>
+  <hr />
+  <h2>Contents</h2>
+  <ol>
+    {book.chapters.map((c) => <li><a href={`/chapters/${c.slug}/`}>{c.title}</a></li>)}
+  </ol>
+</BookLayout>

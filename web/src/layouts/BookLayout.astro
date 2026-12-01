@@ -1,0 +1,181 @@
+---
+import type { ChapterData } from "../lib/book";
+
+interface Props {
+  bookTitle: string;
+  version: string;
+  pageTitle: string;
+  chapters: ChapterData[];
+  activeSlug?: string;
+  downloads?: { pdf: string; epub: string };
+}
+
+const { bookTitle, version, pageTitle, chapters, activeSlug, downloads } = Astro.props;
+const citationCorpus = chapters.flatMap((c) => c.passages);
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{pageTitle} | {bookTitle}</title>
+    <style>
+      :root { --bg: #fff; --sidebar: #f8fafc; --text: #1e293b; --muted: #64748b; --accent: #0f766e; --border: #e2e8f0; }
+      * { box-sizing: border-box; }
+      body { margin: 0; font-family: system-ui, sans-serif; color: var(--text); background: var(--bg); display: flex; min-height: 100vh; }
+      aside.toc { width: 290px; background: var(--sidebar); border-right: 1px solid var(--border); padding: 1.5rem; position: sticky; top: 0; height: 100vh; overflow-y: auto; flex-shrink: 0; }
+      .brand { font-weight: 700; font-size: 1.05rem; text-decoration: none; color: var(--text); display: block; }
+      .ver { font-size: 0.78rem; color: var(--muted); margin-bottom: 1rem; }
+      .ask-btn { width: 100%; padding: 0.6rem 0.85rem; background: var(--accent); color: #fff; border: none; border-radius: 6px; font-weight: 600; cursor: pointer; margin-bottom: 0.55rem; display: flex; justify-content: space-between; }
+      .download-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.45rem; margin-bottom: 1.15rem; }
+      .dl-btn { display: inline-flex; align-items: center; justify-content: center; padding: 0.42rem 0.5rem; font-size: 0.78rem; font-weight: 600; color: var(--text); background: #fff; border: 1px solid var(--border); border-radius: 6px; text-decoration: none; }
+      .dl-btn:hover { border-color: var(--accent); color: var(--accent); }
+      nav ul { list-style: none; padding: 0; margin: 0; }
+      nav li a { display: block; padding: 0.45rem 0.6rem; border-radius: 6px; text-decoration: none; color: var(--text); font-size: 0.92rem; }
+      nav li a.active { background: #ccfbf1; color: var(--accent); font-weight: 600; }
+      main { flex: 1; max-width: 74ch; margin: 0 auto; padding: 3rem 2rem; font-family: Georgia, serif; font-size: 1.12rem; line-height: 1.75; }
+      main h1, main h2, main h3 { font-family: system-ui, sans-serif; line-height: 1.25; }
+      main pre { background: #0f172a; color: #f8fafc; padding: 1rem; border-radius: 8px; overflow-x: auto; font-size: 0.88rem; }
+      .book-widget { font-family: system-ui, sans-serif; border: 1px solid var(--border); background: #f8fafc; border-radius: 8px; padding: 1.25rem; margin: 1.75rem 0; }
+      .widget-header { font-weight: 700; margin-bottom: 0.75rem; color: var(--accent); }
+      .widget-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.75rem; }
+      .widget-grid label { display: flex; flex-direction: column; font-size: 0.82rem; color: var(--muted); }
+      .widget-grid input { margin-top: 0.25rem; padding: 0.45rem; border: 1px solid var(--border); border-radius: 4px; }
+      .widget-output { margin-top: 1rem; }
+      .backdrop { display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.35); z-index: 40; }
+      .backdrop.open { display: block; }
+      .drawer { position: fixed; top: 0; right: -440px; width: 100%; max-width: 430px; height: 100vh; background: #fff; border-left: 1px solid var(--border); z-index: 50; display: flex; flex-direction: column; transition: right 0.2s ease; }
+      .drawer.open { right: 0; }
+      .drawer-head { padding: 1rem 1.25rem; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+      .drawer-body { padding: 1.25rem; flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 0.9rem; }
+      .ask-form { display: flex; gap: 0.5rem; }
+      .ask-form input { flex: 1; padding: 0.55rem 0.75rem; border: 1px solid var(--border); border-radius: 6px; }
+      .ask-form button { padding: 0.55rem 0.9rem; background: var(--accent); color: #fff; border: none; border-radius: 6px; font-weight: 600; cursor: pointer; }
+      .ai-box { padding: 0.65rem; background: #f1f5f9; border-radius: 6px; font-size: 0.84rem; display: flex; flex-direction: column; gap: 0.45rem; }
+      .key-row { display: none; }
+      .key-row.visible { display: flex; }
+      .key-row input { flex: 1; padding: 0.35rem 0.5rem; border: 1px solid var(--border); border-radius: 4px; }
+      .synth-card { background: #ecfdf5; border: 1px solid #99f6e4; border-radius: 8px; padding: 0.9rem; font-size: 0.9rem; line-height: 1.55; }
+      .cite-card { border: 1px solid var(--border); border-radius: 8px; padding: 0.85rem; background: #f8fafc; font-size: 0.88rem; }
+      @media (max-width: 820px) { body { flex-direction: column; } aside.toc { width: 100%; height: auto; position: static; } }
+    </style>
+  </head>
+  <body>
+    <aside class="toc">
+      <a href="/" class="brand">{bookTitle}</a>
+      <div class="ver">Edition v{version}</div>
+      <button type="button" class="ask-btn" id="open-drawer"><span>Ask the Book...</span><kbd>/</kbd></button>
+      {downloads && (
+        <div class="download-row">
+          <a href={downloads.pdf} download class="dl-btn">&darr; PDF</a>
+          <a href={downloads.epub} download class="dl-btn">&darr; EPUB</a>
+        </div>
+      )}
+      <nav>
+        <ul>
+          {chapters.map((c) => (
+            <li><a href={`/chapters/${c.slug}/`} class={c.slug === activeSlug ? "active" : ""}>{c.title}</a></li>
+          ))}
+        </ul>
+      </nav>
+    </aside>
+    <main><slot /></main>
+    <div class="backdrop" id="backdrop"></div>
+    <aside class="drawer" id="drawer">
+      <div class="drawer-head">
+        <strong>Ask the Book</strong>
+        <button type="button" id="close-drawer" style="background:none;border:none;font-size:1.3rem;cursor:pointer;">&times;</button>
+      </div>
+      <div class="drawer-body">
+        <form class="ask-form" id="ask-form">
+          <input type="text" id="ask-input" placeholder="Search or ask a question..." autocomplete="off" />
+          <button type="submit">Ask</button>
+        </form>
+        <div class="ai-box">
+          <label style="display:flex;justify-content:space-between;font-weight:600;cursor:pointer;">
+            <span>Synthesize AI Answer (Gemini)</span>
+            <input type="checkbox" id="ai-toggle" />
+          </label>
+          <div class="key-row" id="key-row">
+            <input type="password" id="api-key" placeholder="Paste Gemini API key (session only)..." />
+          </div>
+        </div>
+        <div id="ask-out" style="color:var(--muted);font-size:0.88rem;">Enter a query to search grounded passages.</div>
+      </div>
+    </aside>
+    <script define:vars={{ citationCorpus, bookTitle }}>
+      const PROXY_URL = "";
+      const drawer = document.getElementById("drawer");
+      const backdrop = document.getElementById("backdrop");
+      const input = document.getElementById("ask-input");
+      const out = document.getElementById("ask-out");
+      const toggle = document.getElementById("ai-toggle");
+      const keyRow = document.getElementById("key-row");
+      const keyInput = document.getElementById("api-key");
+      const toggleDrawer = (open) => {
+        drawer.classList.toggle("open", open);
+        backdrop.classList.toggle("open", open);
+        if (open) setTimeout(() => input.focus(), 50);
+      };
+      document.getElementById("open-drawer")?.addEventListener("click", () => toggleDrawer(true));
+      document.getElementById("close-drawer")?.addEventListener("click", () => toggleDrawer(false));
+      backdrop?.addEventListener("click", () => toggleDrawer(false));
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "/" && document.activeElement?.tagName !== "INPUT") { e.preventDefault(); toggleDrawer(true); }
+        if (e.key === "Escape") toggleDrawer(false);
+      });
+      if (keyInput && sessionStorage.getItem("book_gemini_key")) keyInput.value = sessionStorage.getItem("book_gemini_key") || "";
+      keyInput?.addEventListener("input", () => sessionStorage.setItem("book_gemini_key", keyInput.value.trim()));
+      toggle?.addEventListener("change", () => { if (!PROXY_URL) keyRow.classList.toggle("visible", toggle.checked); });
+      const STOP = new Set(["the","is","in","at","of","on","and","a","to","for","with","how","what","why"]);
+      function rank(q) {
+        const terms = (q.toLowerCase().match(/[a-z0-9]{2,}/g) || []).filter((t) => !STOP.has(t));
+        if (!terms.length) return [];
+        return citationCorpus.map((p) => {
+          const hay = `${p.chapterTitle} ${p.sectionTitle} ${p.excerpt}`.toLowerCase();
+          let score = 0;
+          terms.forEach((t) => { const m = hay.split(t).length - 1; if (m > 0) score += m; });
+          return { p, score };
+        }).filter((x) => x.score > 0).sort((a, b) => b.score - a.score).slice(0, 5);
+      }
+      document.getElementById("ask-form")?.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const q = input.value.trim();
+        const hits = rank(q);
+        if (!hits.length) { out.innerHTML = "<p>No matching passages found.</p>"; return; }
+        const cards = hits.map(({ p }, i) => {
+          const href = `/chapters/${p.chapterSlug}/${p.anchor ? "#" + p.anchor : ""}`;
+          return `<div class="cite-card"><strong>[Source ${i + 1}] ${p.chapterTitle}</strong><p>${p.excerpt.slice(0, 220)}...</p><a href="${href}">Jump to passage &rarr;</a></div>`;
+        }).join("");
+        if (!toggle?.checked) { out.innerHTML = cards; return; }
+        out.innerHTML = `<div class="synth-card" id="synth-box">Synthesizing answer...</div>${cards}`;
+        try {
+          const context = hits.map(({ p }, i) => `[Source ${i + 1}] (${p.chapterTitle}): ${p.excerpt}`).join("\n\n");
+          const payload = {
+            systemInstruction: { parts: [{ text: `Answer strictly from the sources for "${bookTitle}" with [Source N] citations.` }] },
+            contents: [{ role: "user", parts: [{ text: `${context}\n\nQuestion: ${q}` }] }],
+            generationConfig: { temperature: 0.2, maxOutputTokens: 512 }
+          };
+          const url = PROXY_URL || `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(keyInput.value.trim())}`;
+          const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.detail || data.error?.message || "Request failed");
+          document.getElementById("synth-box").textContent = data.candidates?.[0]?.content?.parts?.[0]?.text || "No answer.";
+        } catch (err) {
+          document.getElementById("synth-box").textContent = `Error: ${err.message}`;
+        }
+      });
+      document.querySelectorAll('[data-widget="compound-calculator"]').forEach((box) => {
+        const [pIn, rIn, yIn] = [".w-principal", ".w-rate", ".w-years"].map((s) => box.querySelector(s));
+        const resOut = box.querySelector(".w-result");
+        const calc = () => {
+          const val = (parseFloat(pIn.value) || 0) * Math.pow(1 + (parseFloat(rIn.value) || 0) / 100, parseFloat(yIn.value) || 0);
+          resOut.textContent = val.toLocaleString("en-US", { style: "currency", currency: "USD" });
+        };
+        [pIn, rIn, yIn].forEach((el) => el.addEventListener("input", calc));
+        calc();
+      });
+    </script>
+  </body>
+</html>

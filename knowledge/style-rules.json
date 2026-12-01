@@ -1,0 +1,8 @@
+{
+  "term_replacements": {
+    "ebook": "e-book",
+    "Github": "GitHub",
+    "Javascript": "JavaScript",
+    "Typescript": "TypeScript"
+  }
+}

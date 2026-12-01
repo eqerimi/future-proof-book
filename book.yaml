@@ -1,0 +1,11 @@
+title: "Architecting Living Knowledge Systems"
+subtitle: "A Future-Proof Book-as-Code Edition"
+author: "Ejup Qerimi"
+version: "0.1.0"
+date: "2026-12-01"
+language: "en-US"
+license: "CC-BY-SA-4.0"
+chapters:
+  - manuscript/00-frontmatter/preface.md
+  - manuscript/01-chapters/01-foundations.md
+  - manuscript/01-chapters/02-interactive-models.md

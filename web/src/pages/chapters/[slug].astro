@@ -1,0 +1,20 @@
+---
+import BookLayout from "../../layouts/BookLayout.astro";
+import { loadBook } from "../../lib/book";
+export function getStaticPaths() {
+  const book = loadBook();
+  return book.chapters.map((chapter, i) => ({
+    params: { slug: chapter.slug },
+    props: { book, chapter, prev: book.chapters[i - 1] || null, next: book.chapters[i + 1] || null },
+  }));
+}
+const { book, chapter, prev, next } = Astro.props;
+---
+<BookLayout bookTitle={book.title} version={book.version} pageTitle={chapter.title} chapters={book.chapters} activeSlug={chapter.slug} downloads={book.downloads}>
+  <article set:html={chapter.html} />
+  <hr style="margin-top:3rem;" />
+  <div style="display:flex;justify-content:space-between;font-family:system-ui,sans-serif;">
+    <div>{prev && <a href={`/chapters/${prev.slug}/`}>&larr; {prev.title}</a>}</div>
+    <div>{next && <a href={`/chapters/${next.slug}/`}>{next.title} &rarr;</a>}</div>
+  </div>
+</BookLayout>
